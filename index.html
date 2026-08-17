@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>彼我 — 戦略ウォーゲーム（プロトタイプ）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --washi:#F7F5EF;
+    --panel:#FFFFFF;
+    --ink:#22303C;
+    --ink-soft:#5A6672;
+    --ware:#2E5077;   /* 我＝藍 */
+    --kare:#9E3B33;   /* 彼＝朱 */
+    --line:#DDD8CC;
+    --gold:#8A7A4F;
+    --serif:'Shippori Mincho B1', serif;
+    --sans:'Noto Sans JP', sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--washi);
+    color:var(--ink);
+    font-family:var(--sans);
+    font-size:15px;
+    line-height:1.9;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:0 20px 96px}
+
+  /* ---------- 彼我盤（スコアボード） ---------- */
+  .higaban{
+    position:sticky;top:0;z-index:50;
+    background:var(--ink);
+    color:#EDE9DE;
+    display:none;
+  }
+  .higaban.active{display:block}
+  .higaban-inner{
+    max-width:760px;margin:0 auto;padding:10px 20px;
+    display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;
+  }
+  .hb-side{display:flex;flex-direction:column;gap:1px}
+  .hb-side.kare{text-align:right}
+  .hb-name{font-family:var(--serif);font-size:13px;letter-spacing:.08em}
+  .hb-name .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 6px 1px 0;vertical-align:middle}
+  .hb-side.ware .dot{background:#7FA6D9}
+  .hb-side.kare .dot{background:#D98B7F;margin:0 0 1px 6px}
+  .hb-stats{font-size:11.5px;color:#B9B2A0;letter-spacing:.03em;line-height:1.5}
+  .hb-stats b{color:#EDE9DE;font-weight:500}
+  .hb-tai{
+    font-family:var(--serif);font-size:20px;color:var(--gold);
+    border:1px solid rgba(138,122,79,.5);border-radius:50%;
+    width:38px;height:38px;display:flex;align-items:center;justify-content:center;
+  }
+  .hb-turn{font-size:10.5px;color:#B9B2A0;text-align:center;letter-spacing:.15em;margin-top:2px}
+
+  /* ---------- 共通 ---------- */
+  h1,h2,h3{font-family:var(--serif);font-weight:600;color:var(--ink)}
+  .eyebrow{
+    font-size:11.5px;letter-spacing:.28em;color:var(--gold);
+    text-transform:uppercase;margin-bottom:10px;font-weight:500;
+  }
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:4px;
+    padding:28px 30px;
+    margin-top:22px;
+  }
+  .card h3{font-size:16px;margin-bottom:12px;letter-spacing:.04em}
+  .muted{color:var(--ink-soft);font-size:13.5px}
+  .btn{
+    font-family:var(--sans);font-weight:700;font-size:15px;letter-spacing:.1em;
+    background:var(--ink);color:#F3F0E8;border:none;border-radius:3px;
+    padding:15px 44px;cursor:pointer;transition:background .2s;
+  }
+  .btn:hover{background:var(--ware)}
+  .btn:focus-visible{outline:3px solid var(--ware);outline-offset:2px}
+  .btn:disabled{background:#B9B4A6;cursor:not-allowed}
+  .btn-row{text-align:center;margin-top:30px}
+  .section{display:none}
+  .section.active{display:block;animation:fadein .5s ease}
+  @keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.section.active{animation:none}}
+
+  /* ---------- タイトル ---------- */
+  .hero{padding:72px 0 8px;text-align:center}
+  .hero .ji{
+    font-family:var(--serif);font-size:78px;font-weight:700;letter-spacing:.18em;
+    line-height:1.1;margin-left:.18em;
+  }
+  .hero .ji .ware-ji{color:var(--ware)}
+  .hero .ji .kare-ji{color:var(--kare)}
+  .hero .sub{
+    font-family:var(--serif);font-size:16px;letter-spacing:.32em;color:var(--ink-soft);
+    margin-top:14px;margin-left:.32em;
+  }
+  .hero .desc{max-width:560px;margin:26px auto 0;font-size:14.5px;color:var(--ink-soft);text-align:left}
+  .rule-list{list-style:none;margin-top:8px}
+  .rule-list li{
+    padding:10px 0;border-bottom:1px dashed var(--line);
+    display:flex;gap:14px;font-size:14px;
+  }
+  .rule-list li:last-child{border-bottom:none}
+  .rule-list .k{font-family:var(--serif);color:var(--gold);white-space:nowrap;font-size:13.5px;letter-spacing:.1em;padding-top:1px}
+
+  /* ---------- ブリーフィング ---------- */
+  .brief-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:4px;overflow:hidden;margin-top:22px}
+  .brief-col{padding:22px 24px;background:var(--panel)}
+  .brief-col.ware-col{border-right:1px solid var(--line)}
+  .brief-col h4{font-family:var(--serif);font-size:14px;letter-spacing:.1em;margin-bottom:10px;padding-bottom:8px;border-bottom:2px solid}
+  .brief-col.ware-col h4{color:var(--ware);border-color:var(--ware)}
+  .brief-col.kare-col h4{color:var(--kare);border-color:var(--kare)}
+  .brief-col ul{list-style:none;font-size:13.5px}
+  .brief-col li{padding:5px 0 5px 14px;position:relative;line-height:1.7}
+  .brief-col li::before{content:"・";position:absolute;left:0;color:var(--ink-soft)}
+  @media(max-width:600px){
+    .brief-grid{grid-template-columns:1fr}
+    .brief-col.ware-col{border-right:none;border-bottom:1px solid var(--line)}
+    .hero .ji{font-size:56px}
+  }
+
+  /* ---------- 局面 ---------- */
+  .turn-head{display:flex;align-items:baseline;gap:16px;margin-top:44px}
+  .turn-num{
+    font-family:var(--serif);font-size:15px;letter-spacing:.2em;color:#F3F0E8;
+    background:var(--ink);padding:6px 16px;border-radius:2px;
+  }
+  .turn-title{font-family:var(--serif);font-size:20px;letter-spacing:.06em}
+  .situation{white-space:pre-wrap;font-size:14.5px}
+
+  /* ---------- 意思決定フォーム ---------- */
+  .decision-item{margin-top:24px}
+  .decision-label{
+    display:flex;align-items:baseline;gap:10px;margin-bottom:8px;
+  }
+  .decision-label .no{
+    font-family:var(--serif);color:var(--gold);font-size:13px;letter-spacing:.1em;white-space:nowrap;
+  }
+  .decision-label .t{font-weight:700;font-size:14.5px}
+  .decision-label .hint{font-size:12px;color:var(--ink-soft)}
+  textarea{
+    width:100%;min-height:74px;padding:12px 14px;
+    border:1px solid var(--line);border-radius:3px;background:#FDFCF9;
+    font-family:var(--sans);font-size:14px;line-height:1.8;color:var(--ink);resize:vertical;
+  }
+  textarea:focus{outline:2px solid var(--ware);outline-offset:1px;border-color:var(--ware)}
+  .budget-table{width:100%;border-collapse:collapse;margin-top:6px}
+  .budget-table td{padding:8px 6px;border-bottom:1px dashed var(--line);font-size:14px}
+  .budget-table td:first-child{width:46%}
+  .budget-table input[type=range]{width:100%;accent-color:var(--ware)}
+  .budget-val{
+    font-family:var(--serif);font-size:16px;width:52px;text-align:right;
+    display:inline-block;color:var(--ink);
+  }
+  .budget-total{
+    margin-top:12px;text-align:right;font-family:var(--serif);font-size:15px;letter-spacing:.05em;
+  }
+  .budget-total b{font-size:22px;margin:0 4px}
+  .budget-total.ok b{color:var(--ware)}
+  .budget-total.ng b{color:var(--kare)}
+  .form-error{color:var(--kare);font-size:13px;margin-top:14px;display:none}
+
+  /* ---------- 結果 ---------- */
+  .result-block{border-left:3px solid var(--line);padding:4px 0 4px 20px;margin-top:22px}
+  .result-block.kare-b{border-color:var(--kare)}
+  .result-block.ichi-b{border-color:var(--gold)}
+  .result-block.gunshi-b{border-color:var(--ware)}
+  .result-block h4{font-family:var(--serif);font-size:14px;letter-spacing:.12em;margin-bottom:6px}
+  .result-block.kare-b h4{color:var(--kare)}
+  .result-block.ichi-b h4{color:var(--gold)}
+  .result-block.gunshi-b h4{color:var(--ware)}
+  .result-block p{font-size:14.5px;white-space:pre-wrap}
+  .metrics-row{display:flex;gap:12px;margin-top:20px}
+  .metric{
+    flex:1;background:var(--panel);border:1px solid var(--line);border-radius:4px;
+    padding:14px 16px;text-align:center;
+  }
+  .metric .lbl{font-size:11.5px;letter-spacing:.12em;color:var(--ink-soft)}
+  .metric .val{font-family:var(--serif);font-size:24px;margin-top:2px}
+  .metric .diff{font-size:12px;margin-top:1px}
+  .diff.up{color:var(--ware)} .diff.down{color:var(--kare)} .diff.flat{color:var(--ink-soft)}
+  @media(max-width:600px){.metrics-row{flex-direction:column}}
+
+  /* ---------- 総評 ---------- */
+  .rank-circle{
+    width:120px;height:120px;border-radius:50%;
+    border:2px solid var(--gold);margin:26px auto 6px;
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--serif);font-size:56px;font-weight:700;color:var(--ink);
+  }
+  .rank-label{text-align:center;font-size:12px;letter-spacing:.28em;color:var(--gold)}
+  .axis-row{display:flex;align-items:baseline;gap:14px;padding:14px 0;border-bottom:1px dashed var(--line)}
+  .axis-row:last-child{border-bottom:none}
+  .axis-name{font-family:var(--serif);font-size:14px;white-space:nowrap;width:9em;letter-spacing:.05em}
+  .axis-score{font-family:var(--serif);color:var(--gold);white-space:nowrap;font-size:14px;letter-spacing:.15em}
+  .axis-comment{font-size:13.5px;color:var(--ink-soft);line-height:1.7}
+  @media(max-width:600px){.axis-row{flex-direction:column;gap:4px}.axis-name{width:auto}}
+  .kuse-box{
+    margin-top:26px;background:var(--ink);color:#EDE9DE;border-radius:4px;
+    padding:26px 30px;text-align:center;
+  }
+  .kuse-box .lbl{font-size:11.5px;letter-spacing:.28em;color:#B9B2A0}
+  .kuse-box .txt{font-family:var(--serif);font-size:19px;margin-top:10px;line-height:1.8}
+
+  /* ---------- ローディング / エラー ---------- */
+  .loading{display:none;text-align:center;padding:48px 0}
+  .loading.active{display:block}
+  .loading .ji-anim{
+    font-family:var(--serif);font-size:30px;letter-spacing:.4em;color:var(--ink-soft);
+    animation:pulse 1.6s ease-in-out infinite;margin-left:.4em;
+  }
+  @keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+  .loading .note{font-size:12.5px;color:var(--ink-soft);margin-top:8px}
+  .error-box{
+    display:none;margin-top:22px;border:1px solid var(--kare);border-radius:4px;
+    background:#FBF3F1;padding:20px 24px;font-size:14px;color:var(--kare);
+  }
+  .error-box.active{display:block}
+  .error-box button{
+    margin-top:12px;background:var(--kare);color:#fff;border:none;border-radius:3px;
+    padding:9px 24px;font-family:var(--sans);font-weight:700;cursor:pointer;font-size:13.5px;
+  }
+  .foot{
+    margin-top:64px;padding-top:20px;border-top:1px solid var(--line);
+    font-size:11.5px;color:var(--ink-soft);text-align:center;letter-spacing:.05em;
+  }
+</style>
+</head>
+<body>
+
+<!-- 彼我盤 -->
+<div class="higaban" id="higaban">
+  <div class="higaban-inner">
+    <div class="hb-side ware">
+      <div class="hb-name"><span class="dot"></span>我 ｜ オオツカ食品</div>
+      <div class="hb-stats">年商 <b id="hbRev">48.0</b>億　営益 <b id="hbProfit">1.0</b>億　シェア <b id="hbShare">8.5</b>%</div>
+    </div>
+    <div>
+      <div class="hb-tai">対</div>
+      <div class="hb-turn" id="hbTurn">第一手</div>
+    </div>
+    <div class="hb-side kare">
+      <div class="hb-name">彼 ｜ ミナミ食品<span class="dot"></span></div>
+      <div class="hb-stats" id="hbKare">様子見</div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- ==================== タイトル ==================== -->
+  <section class="section active" id="secTitle">
+    <div class="hero">
+      <div class="eyebrow">STRATEGY WARGAME — PROTOTYPE</div>
+      <div class="ji"><span class="kare-ji">彼</span><span class="ware-ji">我</span></div>
+      <div class="sub">戦略は、相手がいて初めて戦略になる</div>
+      <p class="desc">あなたは地方中堅の食品メーカー「オオツカ食品」の新任社長です。これから3年間（3ターン）、限られた資源をどこに張り、何を捨てるかを決めていきます。市場は変化し、競合はあなたの一手に反応します。フレームワークの知識は要りません。必要なのは、彼我の差を見て、決めることだけです。</p>
+    </div>
+
+    <div class="card">
+      <h3>進め方</h3>
+      <ul class="rule-list">
+        <li><span class="k">一手＝一年</span><span>局面を読み、4つの問いに答えて方針を宣言します。全3手、所要30〜45分。</span></li>
+        <li><span class="k">彼の反応</span><span>競合「ミナミ食品」があなたの打ち手に反応します。同じ手は二度通じません。</span></li>
+        <li><span class="k">軍師の講評</span><span>各手の後、軍師が判断の質を講評します。最終手の後には総評と、あなたの「戦略思考のクセ」が言い渡されます。</span></li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>局面ブリーフィング — 就任初日</h3>
+      <p class="muted" style="margin-bottom:6px">オオツカ食品株式会社 ── 創業58年、惣菜・調味料メーカー。年商48億円、営業利益1.0億円（利益率2.1%）、地域シェア8.5%。先代から経営を引き継いだあなたには、3年で会社の方向を決める権限があります。</p>
+      <div class="brief-grid">
+        <div class="brief-col ware-col">
+          <h4>我 ｜ オオツカ食品</h4>
+          <ul>
+            <li><b>強み</b>：地元スーパー200店と50年の取引関係／無添加製法の技術／地域ブランドの認知</li>
+            <li><b>弱み</b>：御用聞き型の営業／EC売上ほぼゼロ／設備の老朽化／若手不足</li>
+          </ul>
+        </div>
+        <div class="brief-col kare-col">
+          <h4>彼 ｜ 取り巻く相手</h4>
+          <ul>
+            <li><b>大手食品メーカー</b>：全国ブランド力と価格で量販店の棚を奪いに来る</li>
+            <li><b>ミナミ食品（隣県・同規模）</b>：あなたの打ち手に毎年反応してくる直接の対戦相手。動きは速いが、思いつきも多い</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row"><button class="btn" onclick="startGame()">開戦 ─ 第一手へ</button></div>
+  </section>
+
+  <!-- ==================== ターン画面 ==================== -->
+  <section class="section" id="secTurn">
+    <div class="turn-head">
+      <span class="turn-num" id="turnNum">第一手</span>
+      <span class="turn-title" id="turnTitle">一年目</span>
+    </div>
+    <div class="card"><h3>局面</h3><p class="situation" id="situationText"></p></div>
+
+    <div class="card">
+      <h3>方針の宣言</h3>
+      <p class="muted">4つの問いに答えてください。正解はありません。ただし、すべてを取ろうとする答えは、たいてい何も取れません。※実在の個人名・社名・機密情報は入力しないでください。</p>
+
+      <div class="decision-item">
+        <div class="decision-label"><span class="no">問一</span><span class="t">狙う顧客</span><span class="hint">── 誰に売るのか</span></div>
+        <textarea id="dCustomer" maxlength="500" placeholder="例：地元スーパーの中でも惣菜売場に力を入れる上位50店。来店客では健康志向の40〜60代。"></textarea>
+      </div>
+      <div class="decision-item">
+        <div class="decision-label"><span class="no">問二</span><span class="t">捨てるもの</span><span class="hint">── 何をやめ、誰を諦めるのか</span></div>
+        <textarea id="dCut" maxlength="500" placeholder="例：利益の出ていない安売り向け商品ラインから撤退する。全店一律の御用聞き訪問をやめる。"></textarea>
+      </div>
+      <div class="decision-item">
+        <div class="decision-label"><span class="no">問三</span><span class="t">強みの使い方</span><span class="hint">── 自社の何を、どう活かすのか</span></div>
+        <textarea id="dStrength" maxlength="500" placeholder="例：無添加製法を前面に出した新シリーズを、50年の取引関係を使って地元スーパーの目立つ棚に置いてもらう。"></textarea>
+      </div>
+      <div class="decision-item">
+        <div class="decision-label"><span class="no">問四</span><span class="t">資源の配分</span><span class="hint">── 予算100をどう割り振るか</span></div>
+        <table class="budget-table">
+          <tr><td>営業（取引先との関係・販路）</td><td><input type="range" min="0" max="100" value="20" id="b0" oninput="updateBudget()"></td><td><span class="budget-val" id="v0">20</span></td></tr>
+          <tr><td>商品開発</td><td><input type="range" min="0" max="100" value="20" id="b1" oninput="updateBudget()"></td><td><span class="budget-val" id="v1">20</span></td></tr>
+          <tr><td>生産設備</td><td><input type="range" min="0" max="100" value="20" id="b2" oninput="updateBudget()"></td><td><span class="budget-val" id="v2">20</span></td></tr>
+          <tr><td>ブランド・EC</td><td><input type="range" min="0" max="100" value="20" id="b3" oninput="updateBudget()"></td><td><span class="budget-val" id="v3">20</span></td></tr>
+          <tr><td>人材（採用・育成）</td><td><input type="range" min="0" max="100" value="20" id="b4" oninput="updateBudget()"></td><td><span class="budget-val" id="v4">20</span></td></tr>
+        </table>
+        <div class="budget-total ok" id="budgetTotal">合計 <b>100</b>／100</div>
+      </div>
+
+      <p class="form-error" id="formError">4つの問いすべてに答え、予算合計を100にしてください。</p>
+      <div class="btn-row"><button class="btn" id="btnSubmit" onclick="submitDecision()">この方針で一年を戦う</button></div>
+    </div>
+  </section>
+
+  <!-- ==================== ローディング ==================== -->
+  <div class="loading" id="loading">
+    <div class="ji-anim">彼、動く</div>
+    <div class="note">市場と競合が反応しています（20秒ほどかかります）</div>
+  </div>
+
+  <!-- エラー -->
+  <div class="error-box" id="errorBox">
+    <div id="errorMsg">通信に失敗しました。</div>
+    <button onclick="retryLast()">再試行する</button>
+  </div>
+
+  <!-- 案内（上限到達・メンテナンス・セッション切れ。再試行ボタンなし） -->
+  <div class="error-box" id="infoBox" style="border-color:var(--gold);background:#FAF7EE;color:var(--ink)">
+    <div id="infoMsg"></div>
+    <button id="infoRestart" style="display:none;background:var(--ink)" onclick="location.reload()">最初からやり直す</button>
+  </div>
+
+  <!-- ==================== 結果画面 ==================== -->
+  <section class="section" id="secResult">
+    <div class="turn-head">
+      <span class="turn-num" id="resTurnNum">第一手</span>
+      <span class="turn-title">結果</span>
+    </div>
+    <div class="card">
+      <div class="result-block kare-b"><h4>彼の動き ─ ミナミ食品</h4><p id="resKare"></p></div>
+      <div class="result-block ichi-b"><h4>市場の帰結</h4><p id="resMarket"></p></div>
+      <div class="metrics-row">
+        <div class="metric"><div class="lbl">年商</div><div class="val"><span id="mRev"></span><small style="font-size:13px">億円</small></div><div class="diff" id="dRev"></div></div>
+        <div class="metric"><div class="lbl">営業利益</div><div class="val"><span id="mProfit"></span><small style="font-size:13px">億円</small></div><div class="diff" id="dProfit"></div></div>
+        <div class="metric"><div class="lbl">地域シェア</div><div class="val"><span id="mShare"></span><small style="font-size:13px">%</small></div><div class="diff" id="dShare"></div></div>
+      </div>
+      <div class="result-block gunshi-b" style="margin-top:26px"><h4>軍師の講評</h4><p id="resGunshi"></p></div>
+    </div>
+    <div class="btn-row"><button class="btn" id="btnNext" onclick="nextStep()">次の一手へ</button></div>
+  </section>
+
+  <!-- ==================== 総評 ==================== -->
+  <section class="section" id="secFinal">
+    <div class="turn-head"><span class="turn-num">終局</span><span class="turn-title">三年間の総評</span></div>
+    <div class="card" style="text-align:center">
+      <div class="rank-label">評価</div>
+      <div class="rank-circle" id="finalRank">—</div>
+      <p style="margin-top:18px;text-align:left;white-space:pre-wrap;font-size:14.5px" id="finalComment"></p>
+    </div>
+    <div class="card">
+      <h3>三つの軸</h3>
+      <div class="axis-row"><span class="axis-name">彼我を見る目</span><span class="axis-score" id="ax0s"></span><span class="axis-comment" id="ax0c"></span></div>
+      <div class="axis-row"><span class="axis-name">捨てる判断</span><span class="axis-score" id="ax1s"></span><span class="axis-comment" id="ax1c"></span></div>
+      <div class="axis-row"><span class="axis-name">三手の一貫性</span><span class="axis-score" id="ax2s"></span><span class="axis-comment" id="ax2c"></span></div>
+    </div>
+    <div class="kuse-box">
+      <div class="lbl">あなたの戦略思考のクセ</div>
+      <div class="txt" id="finalKuse"></div>
+    </div>
+
+    <!-- CTA: アンケート -->
+    <div class="card">
+      <h3>ひとつだけ、お聞かせください</h3>
+      <p class="muted">自分の会社・事業を題材に「彼我」をやってみたいですか？</p>
+      <div id="surveyForm">
+        <div style="margin-top:14px;display:flex;gap:24px">
+          <label style="cursor:pointer"><input type="radio" name="svAnswer" value="yes" onchange="updateSurveyBtn()"> はい</label>
+          <label style="cursor:pointer"><input type="radio" name="svAnswer" value="no" onchange="updateSurveyBtn()"> いいえ</label>
+        </div>
+        <input type="email" id="svEmail" maxlength="254" placeholder="メールアドレス（任意。法人版のご案内にのみ使用します）"
+               style="width:100%;margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:3px;background:#FDFCF9;font-family:var(--sans);font-size:14px;color:var(--ink)">
+        <textarea id="svComment" maxlength="500" placeholder="コメント（任意）" style="margin-top:10px"></textarea>
+        <p class="form-error" id="svError">送信に失敗しました。もう一度お試しください。</p>
+        <div class="btn-row" style="margin-top:16px"><button class="btn" id="btnSurvey" onclick="submitSurvey()" disabled>回答を送る</button></div>
+      </div>
+      <p id="surveyThanks" style="display:none;margin-top:14px">ありがとうございました。</p>
+    </div>
+
+    <!-- CTA: noteフォロー導線 -->
+    <div class="card" style="text-align:center">
+      <h3>この対戦の背景を、noteで</h3>
+      <p class="muted">戦略思考についての発信は、エニシエックスのnoteで続けています。</p>
+      <div class="btn-row" style="margin-top:16px">
+        <a class="btn" id="noteLink" href="#" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none"
+           onclick="sendEvent('cta',{action:'note_click'})">note をフォローする</a>
+      </div>
+    </div>
+
+    <div class="btn-row"><button class="btn" onclick="location.reload()">もう一度、初手から</button></div>
+  </section>
+
+  <div class="foot">彼我 ─ 戦略ウォーゲーム ｜ 株式会社エニシエックス<br>
+    プレイの進行状況・予算配分・アンケート回答を匿名で記録し、品質改善と法人版の検討に使います。自由記述の本文はAIの応答生成にのみ使い、記録には残しません。<br>
+    お問い合わせ: （エニシエックスの連絡先）</div>
+</div>
+
+<script>
+/* ============================================================
+   公開版設定（デプロイ時に差し込む）
+============================================================ */
+const GAS_ENDPOINT = "PASTE_GAS_WEBAPP_URL_HERE"; // GAS WebアプリのデプロイURL（/exec で終わるもの）
+const NOTE_URL = "PASTE_NOTE_URL_HERE";           // noteフォロー導線のURL（プレースホルダ。公開前に差し込む）
+const APP_VER = "pub-1.0";
+
+/* ============================================================
+   ゲーム状態
+============================================================ */
+const state = {
+  turn: 1,                 // 現在のターン (1-3)
+  phase: "title",          // title | decide | result | final
+  metrics: { rev: 48.0, profit: 1.0, share: 8.5 },
+  prevMetrics: null,
+  history: [],             // {turn, decision, result}
+  currentSituation: "",
+  lastAction: null         // 再試行用: "resolve" | "final"
+};
+
+const TURN_LABELS = ["第一手", "第二手", "第三手"];
+const YEAR_LABELS = ["一年目", "二年目", "三年目"];
+const BUDGET_NAMES = ["営業", "商品開発", "生産設備", "ブランド・EC", "人材"];
+
+// ※ 画面表示用。GAS側 gas/code.gs にもプロンプト用の同一文面を保持している。
+//   文面を変更する場合は必ず両方（このファイルと gas/code.gs）を直すこと。
+const SITUATION_T1 = `就任初日。机の上には前期決算が置かれている。年商48億円、営業利益1.0億円。数字は死んではいないが、生きてもいない。
+
+営業部長は言う。「地元スーパーさんとの関係は盤石です。50年のお付き合いですから」。だがその「盤石な」取引の利益率は年々薄くなっている。工場長は設備更新の稟議を3年連続で提出し、3年連続で見送られている。若手は毎年数名採用しては、数名辞めていく。
+
+一方、隣県のミナミ食品は昨年、県内量販店への納品を増やしたという噂がある。大手食品メーカーの営業車は、今日もあなたの主要取引先の駐車場に停まっている。
+
+すべてを直す時間も金もない。最初の一年、どこに張るか。`;
+
+/* ※ ゲームマスター定義とプロンプト組み立てはGAS側（gas/code.gs）に移設した */
+
+/* ============================================================
+   UI ヘルパー
+============================================================ */
+function $(id){ return document.getElementById(id); }
+function show(id){ document.querySelectorAll(".section").forEach(s=>s.classList.remove("active")); if(id) $(id).classList.add("active"); }
+function setLoading(on){ $("loading").classList.toggle("active", on); $("errorBox").classList.remove("active"); $("infoBox").classList.remove("active"); if(on) window.scrollTo({top:0}); }
+function showError(msg){ setLoading(false); $("errorMsg").textContent = msg; $("errorBox").classList.add("active"); sendEvent("error", {where:"front", message: String(msg).slice(0,200)}); }
+function showInfo(msg, showRestart){
+  setLoading(false);
+  $("errorBox").classList.remove("active");
+  $("infoMsg").textContent = msg;
+  $("infoRestart").style.display = showRestart ? "" : "none";
+  $("infoBox").classList.add("active");
+}
+
+function updateBudget(){
+  let total = 0;
+  for(let i=0;i<5;i++){ const v = parseInt($("b"+i).value); $("v"+i).textContent = v; total += v; }
+  const el = $("budgetTotal");
+  el.innerHTML = `合計 <b>${total}</b>／100`;
+  el.className = "budget-total " + (total===100 ? "ok" : "ng");
+  return total;
+}
+
+function updateHigaban(kareText){
+  $("higaban").classList.add("active");
+  $("hbRev").textContent = state.metrics.rev.toFixed(1);
+  $("hbProfit").textContent = state.metrics.profit.toFixed(1);
+  $("hbShare").textContent = state.metrics.share.toFixed(1);
+  $("hbTurn").textContent = state.phase==="final" ? "終局" : TURN_LABELS[state.turn-1];
+  if(kareText) $("hbKare").textContent = kareText;
+}
+
+function diffText(el, now, prev, unit){
+  const d = +(now - prev).toFixed(1);
+  el.textContent = (d>0?"+":"") + d + unit + "（前年比）";
+  el.className = "diff " + (d>0.05?"up": d<-0.05?"down":"flat");
+}
+
+/* ============================================================
+   ゲーム進行
+============================================================ */
+function startGame(){
+  state.playId = crypto.randomUUID();
+  sendEvent("start_click", {ref: document.referrer.slice(0,200)});
+  state.phase = "decide";
+  state.currentSituation = SITUATION_T1;
+  renderTurn();
+}
+
+function renderTurn(){
+  $("turnNum").textContent = TURN_LABELS[state.turn-1];
+  $("turnTitle").textContent = YEAR_LABELS[state.turn-1];
+  $("situationText").textContent = state.currentSituation;
+  ["dCustomer","dCut","dStrength"].forEach(id=>$(id).value="");
+  for(let i=0;i<5;i++) $("b"+i).value = 20;
+  updateBudget();
+  updateHigaban();
+  $("formError").style.display = "none";
+  show("secTurn");
+  window.scrollTo({top:0});
+}
+
+function collectDecision(){
+  const customer = $("dCustomer").value.trim();
+  const cut = $("dCut").value.trim();
+  const strength = $("dStrength").value.trim();
+  const total = updateBudget();
+  if(!customer || !cut || !strength || total!==100){
+    $("formError").style.display = "block";
+    return null;
+  }
+  const budget = {};
+  for(let i=0;i<5;i++) budget[BUDGET_NAMES[i]] = parseInt($("b"+i).value);
+  return { customer, cut, strength, budget };
+}
+
+async function submitDecision(){
+  const decision = collectDecision();
+  if(!decision) return;
+  state.pendingDecision = decision;
+  state.lastAction = "resolve";
+  show(null);
+  setLoading(true);
+  try{
+    const result = await callResolve(decision);
+    setLoading(false);
+    state.prevMetrics = {...state.metrics};
+    state.metrics = {
+      rev: Number(result.metrics.rev),
+      profit: Number(result.metrics.profit),
+      share: Number(result.metrics.share)
+    };
+    state.history.push({ turn: state.turn, situation: state.currentSituation, decision, result });
+    renderResult(result);
+  }catch(e){
+    if(e instanceof FlowStop) return;
+    console.error(e);
+    showError("結果の算定に失敗しました（" + e.message + "）。再試行してください。");
+  }
+}
+
+function renderResult(result){
+  $("resTurnNum").textContent = TURN_LABELS[state.turn-1];
+  $("resKare").textContent = result.competitor_action;
+  $("resMarket").textContent = result.market_result;
+  $("mRev").textContent = state.metrics.rev.toFixed(1);
+  $("mProfit").textContent = state.metrics.profit.toFixed(1);
+  $("mShare").textContent = state.metrics.share.toFixed(1);
+  diffText($("dRev"), state.metrics.rev, state.prevMetrics.rev, "億");
+  diffText($("dProfit"), state.metrics.profit, state.prevMetrics.profit, "億");
+  diffText($("dShare"), state.metrics.share, state.prevMetrics.share, "pt");
+  $("resGunshi").textContent = result.gunshi_comment;
+  $("btnNext").textContent = state.turn < 3 ? "次の一手へ" : "軍師の総評を受ける";
+  updateHigaban(result.competitor_status || "動きあり");
+  show("secResult");
+  window.scrollTo({top:0});
+}
+
+async function nextStep(){
+  if(state.turn < 3){
+    const last = state.history[state.history.length-1];
+    state.turn++;
+    state.phase = "decide";
+    state.currentSituation = last.result.next_situation || "（局面の生成に失敗しました。前の結果を踏まえてご判断ください）";
+    renderTurn();
+  }else{
+    state.lastAction = "final";
+    show(null);
+    setLoading(true);
+    try{
+      const fin = await callFinal();
+      setLoading(false);
+      renderFinal(fin);
+    }catch(e){
+      if(e instanceof FlowStop) return;
+      console.error(e);
+      showError("総評の生成に失敗しました。再試行してください。");
+    }
+  }
+}
+
+function renderFinal(fin){
+  state.phase = "final";
+  $("finalRank").textContent = fin.rank;
+  $("finalComment").textContent = fin.overall;
+  const axes = [fin.axes.higa, fin.axes.suteru, fin.axes.ikkansei];
+  axes.forEach((ax,i)=>{
+    $("ax"+i+"s").textContent = "★".repeat(ax.score) + "☆".repeat(5-ax.score);
+    $("ax"+i+"c").textContent = ax.comment;
+  });
+  $("finalKuse").textContent = fin.kuse;
+  updateHigaban();
+  $("hbTurn").textContent = "終局";
+  show("secFinal");
+  window.scrollTo({top:0});
+}
+
+function retryLast(){
+  if(state.lastAction === "resolve" && state.pendingDecision){
+    $("errorBox").classList.remove("active");
+    setLoading(true);
+    callResolve(state.pendingDecision).then(result=>{
+      setLoading(false);
+      state.prevMetrics = {...state.metrics};
+      state.metrics = { rev:Number(result.metrics.rev), profit:Number(result.metrics.profit), share:Number(result.metrics.share) };
+      state.history.push({ turn: state.turn, situation: state.currentSituation, decision: state.pendingDecision, result });
+      renderResult(result);
+    }).catch(e=>{ if(e instanceof FlowStop) return; console.error(e); showError("再試行も失敗しました。少し時間を置いてお試しください。"); });
+  }else if(state.lastAction === "final"){
+    $("errorBox").classList.remove("active");
+    setLoading(true);
+    callFinal().then(fin=>{ setLoading(false); renderFinal(fin); })
+      .catch(e=>{ if(e instanceof FlowStop) return; console.error(e); showError("再試行も失敗しました。少し時間を置いてお試しください。"); });
+  }
+}
+
+/* ============================================================
+   GAS中継 呼び出し
+   （プロンプト組み立て・AI応答の検証はGAS側。ここは構造化データを送るだけ）
+============================================================ */
+function getAnonId(){
+  let id = localStorage.getItem("higa_anon_id");
+  if(!id){ id = crypto.randomUUID(); localStorage.setItem("higa_anon_id", id); }
+  return id;
+}
+
+/* limit / session_expired / disabled の案内表示後に進行を止めるための専用例外 */
+class FlowStop extends Error {}
+
+async function callAPI(mode, payload){
+  const body = Object.assign({ type: mode, anonId: getAnonId(), playId: state.playId }, payload || {});
+  const response = await fetch(GAS_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(body)
+  });
+  const data = await response.json();
+  if(data.ok) return data.result;
+  if(data.reason === "limit" || data.reason === "session_expired" || data.reason === "disabled"){
+    showInfo(data.message, data.reason === "session_expired");
+    throw new FlowStop(data.reason);
+  }
+  throw new Error(data.message || "通信に失敗しました");
+}
+
+/* 進行に関わらない一方向イベント送信。失敗は無視する（awaitしない） */
+function sendEvent(event, detail){
+  try{
+    fetch(GAS_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ type: "event", anonId: getAnonId(), playId: state.playId, event, turn: state.turn, detail: detail || {} })
+    }).catch(()=>{});
+  }catch(e){}
+}
+
+async function callResolve(decision){
+  return await callAPI("resolve", { turn: state.turn, decision });
+}
+
+async function callFinal(){
+  return await callAPI("final");
+}
+
+/* ============================================================
+   CTA: アンケート（完走者のみ・1プレイ1回答。失敗時は入力保持のまま再送可能）
+============================================================ */
+function updateSurveyBtn(){
+  const sel = document.querySelector('input[name="svAnswer"]:checked');
+  $("btnSurvey").disabled = !sel;
+}
+
+async function submitSurvey(){
+  const sel = document.querySelector('input[name="svAnswer"]:checked');
+  if(!sel) return;
+  $("svError").style.display = "none";
+  $("btnSurvey").disabled = true;
+  try{
+    await callAPI("survey", {
+      answer: sel.value,
+      email: $("svEmail").value.trim(),
+      comment: $("svComment").value.trim()
+    });
+    $("surveyForm").style.display = "none";
+    $("surveyThanks").style.display = "block";
+  }catch(e){
+    $("svError").style.display = "block";
+    $("btnSurvey").disabled = false;
+  }
+}
+
+$("noteLink").href = NOTE_URL;
+updateBudget();
+</script>
+</body>
+</html>
