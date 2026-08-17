@@ -116,7 +116,7 @@ GAS Webアプリ（anyoneデプロイ）
 | `validate_(req)` | 入力検証（3-3「入力検証」参照）。NGは理由つきで拒否 |
 | `buildResolvePrompt_(session, decision)` | local版 `callResolve`（675〜707行）のプロンプト組み立てを移植。履歴ダイジェストは `historyDigest_`（local版618〜624行を移植）を使用 |
 | `buildFinalPrompt_(session)` | local版 `callFinal`（709〜728行）を移植 |
-| `callAnthropic_(model, userPrompt)` | UrlFetchAppでAnthropic APIを呼ぶ。SYSTEM_PROMPT（local版423〜447行）はGAS内定数。max_tokens=1000固定。入出力トークン数・所要時間を返す |
+| `callAnthropic_(model, userPrompt, maxTokens)` | UrlFetchAppでAnthropic APIを呼ぶ。SYSTEM_PROMPT（local版423〜447行）はGAS内定数。max_tokensはresolve=1000／final=1600（`FINAL_MAX_TOKENS`。R1でfinalの応答がoverall・3軸コメント・kuseで長くJSON途中切れが判明したため引き上げ）。入出力トークン数・所要時間を返す |
 | `parseAndValidate_(text, kind)` | AI応答のJSON抽出（local版callAPIの```json除去・{ }切り出しロジックを移植）＋スキーマ検証。kind="resolve"/"final"で必須フィールド・型・数値範囲（rev>0、share 0〜100等）を確認 |
 | `admitResolve_(req, ...)` | resolveの受理判定。**単一ScriptLock区間**で冪等再確認→処理中マーカー確認→ターン順序→プレイ数上限（turn=1）→resolveコール数上限→カウンタ確定（保存1回）→セッション作成→処理中マーカー設置までを原子的に実行。ロック内はメモリ・Cache・プロパティ操作のみ。解放はfinally |
 | `admitFinal_(req, ...)` | finalの受理判定。同パターンで冪等再確認→処理中マーカー確認→3ターン完了チェック（session.turn===4）→finalコール数上限→カウンタ確定→処理中マーカー設置を原子化 |

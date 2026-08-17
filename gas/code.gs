@@ -31,6 +31,7 @@ const MAX_BODY_BYTES = 20480;      // POST本文 20KB
 const SESSION_TTL = 21600;         // CacheService上限の6時間（秒）
 const PROC_TTL = 90;               // 処理中マーカー（秒）
 const LOCK_WAIT_MS = 3000;
+const FINAL_MAX_TOKENS = 1600;     // finalはoverall・3軸コメント・kuseで応答が長いため引き上げ（R1で判明。resolveは1000のまま）
 
 const TURN_LABELS = ["第一手", "第二手", "第三手"];
 const YEAR_LABELS = ["一年目", "二年目", "三年目"];
@@ -401,12 +402,13 @@ function handleFinal_(req) {
     const model = props_().getProperty("MODEL_FINAL");
     const userPrompt = buildFinalPrompt_(session);
 
-    let resp = callAnthropic_(model, userPrompt);
+    // finalはoverall・3軸コメント・kuseを含み応答が長くなるため、resolveより高いmax_tokensを使う
+    let resp = callAnthropic_(model, userPrompt, FINAL_MAX_TOKENS);
     let parsed = resp.ok ? parseAndValidate_(resp.text, "final") : { ok: false };
     if (!parsed.ok) {
       const again = checkAndCountCall_("final");
       if (again.ok) {
-        resp = callAnthropic_(model, userPrompt);
+        resp = callAnthropic_(model, userPrompt, FINAL_MAX_TOKENS);
         parsed = resp.ok ? parseAndValidate_(resp.text, "final") : { ok: false };
       }
     }
@@ -580,7 +582,7 @@ ${historyDigest_(session.history)}
 // Anthropic API 呼び出し
 // ============================================================
 
-function callAnthropic_(model, userPrompt) {
+function callAnthropic_(model, userPrompt, maxTokens) {
   const key = props_().getProperty("ANTHROPIC_API_KEY");
   const started = Date.now();
   let res;
@@ -594,7 +596,7 @@ function callAnthropic_(model, userPrompt) {
       },
       payload: JSON.stringify({
         model: model,
-        max_tokens: 1000,
+        max_tokens: maxTokens || 1000,
         system: SYSTEM_PROMPT,
         messages: [{ role: "user", content: userPrompt }]
       }),
@@ -834,14 +836,15 @@ function runModelEval() {
   let totalMs = 0;
   const lines = [];
 
-  // 本番と同じ「自動再試行1回込み」で評価する
+  // 本番と同じ「自動再試行1回込み」で評価する（finalは本番同様に高いmax_tokensを使う）
   const callWithRetry = function (model, prompt, kind) {
-    let resp = callAnthropic_(model, prompt);
+    const maxTokens = kind === "final" ? FINAL_MAX_TOKENS : 1000;
+    let resp = callAnthropic_(model, prompt, maxTokens);
     let parsed = resp.ok ? parseAndValidate_(resp.text, kind) : { ok: false };
     let retried = false;
     if (!parsed.ok) {
       retried = true;
-      resp = callAnthropic_(model, prompt);
+      resp = callAnthropic_(model, prompt, maxTokens);
       parsed = resp.ok ? parseAndValidate_(resp.text, kind) : { ok: false };
     }
     return { resp: resp, parsed: parsed, retried: retried };
