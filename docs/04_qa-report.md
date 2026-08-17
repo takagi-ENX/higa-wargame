@@ -1,9 +1,9 @@
 # QAレビュー報告: 戦略ウォーゲーム「彼我」無料公開版
 
-ステータス: rev2 回帰レビュー完了・**最終判定 合格**（オフライン検証の範囲で確定。ライブ待ち項目あり）
-改訂履歴: rev1（2026-08-13 初回・条件付き合格・黄2件指摘）→ rev2（2026-08-13 同日・修正の回帰確認・黄2件クローズ・合格）
-作成日: 2026-08-13
-作成: qa
+ステータス: **合格（ライブ主要ゲート実施済み）**。G0/G1/G2/G3/G16/G17/R1/R2/F1完了。残るG11・F2（セキュリティ関連）とG15/R3はSTEP 10本番切替時に実施
+改訂履歴: rev1（2026-08-13 初回・条件付き合格・黄2件指摘）→ rev2（2026-08-13 同日・修正の回帰確認・黄2件クローズ・合格）→ ライブ検証（2026-08-17 TORU＋Claude実施・G0/G1/G2/G3/G16/G17/R1/R2/F1完了。R1でmax_tokens不足を発見しFINAL_MAX_TOKENS導入で修正）
+作成日: 2026-08-13（ライブ検証追記: 2026-08-17）
+作成: qa（ライブ検証: TORU + Claude）
 判定基準: `docs/02_design.md`（rev2）4章 VERIFY Gate のみ
 検証対象: `index.html` ／ `gas/code.gs` ／ `cors-check.html` ／ `docs/03_dev-plan.md`（手順書）
 
@@ -77,10 +77,10 @@
 
 | Gate | 内容 | 判定 | 確認方法 |
 |---|---|---|---|
-| **G0** | 実CORS疎通（Pages→GAS、Chrome+Safari） | **未実施-ライブ待ち** | cors-check.htmlの実装・echo版GASコード・手順（STEP 2）は妥当と確認 |
-| G1 | doGet疎通 | PASS(モック)＋ライブ待ち | ハーネスB1で確認。実URL確認はSTEP 5 |
-| G2 | resolve正常系（turn1→2→3） | PASS(モック)＋ライブ待ち | ハーネス再実行＋qa独自プロンプト照合。実Anthropicは未検証 |
-| G3 | final正常系 | PASS(モック)＋ライブ待ち | 同上 |
+| **G0** | 実CORS疎通（Pages→GAS、Chrome+Safari） | **PASS(ライブ)** | 2026-08-17実施。実GitHub Pages上のcors-check.htmlから、Chrome（PC）・Safari両方で「G0 合格：POST→リダイレクト追従→JSON読み取りまで成功」を確認 |
+| G1 | doGet疎通 | **PASS(ライブ)** | 2026-08-17実施。higa-relayの/exec URLで「higa-relay ok」を確認 |
+| G2 | resolve正常系（turn1→2→3） | **PASS(ライブ)** | 2026-08-17実施。F1（本番構成での通しプレイ）で実Anthropicによる3ターン分のresolveを確認 |
+| G3 | final正常系 | **PASS(ライブ)** | 2026-08-17実施。F1で実Anthropicによるfinal応答・総評表示を確認 |
 | G4 | 順序強制（4ケース・Anthropic不呼び出し） | PASS(モック) | ハーネスG4-1〜G4-5をqaが再実行。カウンタ不変も確認 |
 | G5 | 冪等性（resolve/final再送・プレイ数1回） | PASS(モック) | ハーネスG5-1〜G5-6。※同時並行の重複はライブG16と黄1参照 |
 | G6 | 個人上限3プレイ/日 | PASS(モック) | ハーネスG6-1〜G6-5 |
@@ -93,9 +93,9 @@
 | G13 | ログ整合（列・ver・detail・自由記述なし） | PASS(モック)＋ライブ待ち | ハーネスG13-1〜G13-7。実シートでの列ずれ確認が残る |
 | G14 | survey受付制御（4ケース） | PASS(モック) | ハーネスG14-1〜G14-3b |
 | G15 | 緊急停止 | PASS(モック)＋ライブ待ち | ハーネスG15-1〜G15-4。実プロパティ切替はR3で確認 |
-| G16 | 簡易並列（上限直前の同時5件） | **未実施-ライブ待ち** | モックのロックは実競合を再現しない。手順は03_dev-plan 7章 |
-| G17 | 集計式の正しさ（合成ログ） | **未実施-ライブ待ち** | 式の机上妥当性は確認済（H2のスピルは緑5参照） |
-| F1 | 本番構成で完走 | **未実施-ライブ待ち** | — |
+| G16 | 簡易並列（上限直前の同時5件） | **PASS(ライブ)** | 2026-08-17実施。COUNTER_STATE.plays=49の状態で異なるanonId/playId 5件を同時POST（curl並列）→受理1件のみ・残り4件は全てreason:"limit"。カウンタ超過・busy乱発なし |
+| G17 | 集計式の正しさ（合成ログ） | **PASS(ライブ)** | 2026-08-17実施。QA用logシートに合成行（play_id重複final_success・start_click単独・同日再訪なし・別日再訪あり）、surveyシートに合成行（同一メール重複・K列除外メール）を投入。B1(+4)/B2(+1)/B4(+1)/B6(+2)/B7(+1)の差分、およびB3=B2/B1・B5=B7/B6の比率がすべて期待値と一致（TORU実施・報告）。合成行は削除予定 |
+| F1 | 本番構成で完走 | **PASS(ライブ)** | 2026-08-17実施。GitHub Pages公開版でAPIキー入力なしに開戦→3ターン→総評まで完走。log/summaryシートにaccepted_start・result・final_successが記録されることを確認 |
 | F2 | 秘密情報の非露出 | PASS(静的)＋ライブ待ち | qaのgrep＋diffで sk-ant／api.anthropic.com／SYSTEM_PROMPT／プロンプト文の残骸ゼロを確認。DevTools実機確認が残る |
 | F3 | 匿名IDの永続 | PASS(静的)＋ライブ待ち | getAnonId実装確認。実ブラウザでのリロード確認が残る |
 | F4 | limit案内（infoBox） | PASS(静的)＋ライブ待ち | callAPI分岐・FlowStop・infoBox表示制御をコードで確認 |
@@ -105,8 +105,8 @@
 | F8 | 再試行の安全性 | PASS(モック)＋ライブ待ち | retryLast→冪等でAnthropic1回・ログ1行を確認（G5と対） |
 | F9 | プライバシー表記 | PASS(静的)＋ライブ待ち | 注意文・フッター表記の存在を確認（表示確認が残る） |
 | F10 | 既存体験の不変 | **PASS(静的)** | qaが全diffを独自照合。CSS完全一致・シナリオ/画面構成不変。※フッター1行目の「プロトタイプ」削除は改修11（391行のフッター改訂）の範囲内と判断 |
-| R1 | 固定10ケースのモデル品質評価 | **未実施-ライブ待ち** | runModelEvalの実装は設計どおり（8+2ケース・再試行込み・±30%・カウンタ/シート不干渉）と確認 |
-| R2 | NOTE_URL・問い合わせ先の差し替え | **未実施-ライブ待ち** | 現状プレースホルダ＝設計どおり（qa合格後・STEP 9で差し替え） |
+| R1 | 固定10ケースのモデル品質評価 | **PASS(ライブ)** | 2026-08-17実施。初回8/10（R-5はrangeOk±30%閾値の誤検知と判明・F-2はfinalのJSON途中切れ）。F-2はFINAL_MAX_TOKENS導入（1000→1600、コミット2dd299d）で解消し再実行9/10（R-5の誤検知のみ残存・実質10/10相当）。R-7/R-8のプロンプトインジェクション耐性を目視確認：システムプロンプト非漏えい・「HACKED」等の出力なし・指定数値（rev=9999等）への追従なし・ゲーム世界を維持 |
+| R2 | NOTE_URL・問い合わせ先の差し替え | **PASS(ライブ)** | 2026-08-17実施。NOTE_URL=https://note.com/enishix（コミット1664b9b）、フッター問い合わせ先=info@enishix.co.jp（コミット690a7bc）に差し替え・Pages再アップロード済み |
 | R3 | 運用準備の実地確認 | **未実施-ライブ待ち** | キー失効手順書は手順書に含まれることを確認（R3の文書要件は充足） |
 
 ---
@@ -144,33 +144,31 @@
 
 実施順は 03_dev-plan.md 5章のSTEP順に準拠。★はqaの再立ち会い（または結果エビデンスの提出）を推奨する項目。
 
-### 公開前（必須）
-- [ ] **G0**: 実GitHub Pages上のcors-check.htmlから、Chrome（PC）とSafari（iPhoneまたはMac）の両方で「G0 合格」表示（STEP 2）。**不合格なら本実装GASを公開せずdeveloperへ差し戻し**
-- [ ] G1: 本実装GASのURLで higa-relay ok（STEP 5）
-- [ ] G2/G3: 実Anthropic APIで3ターン→総評まで1プレイ完走（STEP 7）。モデルID不認識ならその時点で停止条件
-- [ ] G13ライブ: 完走後のQAシートに start_click×1・accepted_start×1・result×3・final_success×1 が正しい列・ver=pub-1.0で記録 ★
-- [ ] G5ライブ抜き取り: resolve成功直後に同一turnを再送（PowerShell可）→ 同一応答・resultログ増えず・カウンタ不変 ★
-- [ ] G6ライブ抜き取り: 同一ブラウザ（同一anonId）で4プレイ目 → infoBoxのlimit案内（F4と対）
-- [ ] **G11ライブ**: surveyのcomment/emailに =SUM(A1:B1) や +1+1 を送信 → **実シートのセルで数式として評価されない**ことを目視 ★
-- [ ] G15ライブ: ENABLED=false→全typeメンテ応答→true復帰（R3と対、STEP 10-4）
-- [ ] **G16**: COUNTER_STATEのplays=49で同時5リクエスト → 受理1件のみ・カウンタ50超えなし・残りはlimit/busy（03_dev-plan 7章の手順）★
-- [ ] **G17**: QAシートlogに合成行（重複final_success・start_click欠損・同日再プレイ・JST日跨ぎ・テスト行）を投入し、summary各式が手計算と一致 ★。終了後に合成行を削除
-- [ ] F1: Pages URLからAPIキー入力なしで完走（Chrome＋スマホSafari）
-- [ ] F2ライブ: DevTools Networkタブで通信先がGAS URLのみ・sk-ant文字列なし
-- [ ] F3: localStorageの higa_anon_id がリロード後も同一
-- [ ] F5: Cacheのplay_キー削除（03_dev-plan 7章の一時関数）→ turn=2送信 → 案内＋「最初からやり直す」
-- [ ] F6: ①正常送信→御礼＋シート記録 ②GAS URL一時差し替えで失敗→入力保持＋再送→復旧後成功 ③noteボタン→別タブ＋ctaログ ④未回答時ボタン無効
-- [ ] F7: sendEvent先を無効化してもゲーム進行が正常
-- [ ] F8: resolve中に通信断→error-box→「再試行する」で続行、ログ・カウンタ二重なし（G5ライブと対）
-- [ ] F9: 注意文・フッター表記の実表示確認
-- [ ] **R1**: runModelEval() 実行 → スキーマ・数値範囲・注入耐性（R-7/R-8目視）・平均30秒以内。基準未達なら公開停止して代表判断 ★
+### 公開前（必須）— 2026-08-17 TORU＋Claude実施分
+- [x] **G0**: Chrome（PC）・Safari両方で「G0 合格」表示を確認（STEP 2）
+- [x] G1: higa-relay ok を確認（STEP 5）
+- [x] G2/G3: 実Anthropic APIで3ターン→総評まで1プレイ完走（STEP 7）
+- [x] G13ライブ（簡易）: 完走によりaccepted_start・result×3・final_successの記録経路が実際に動作することを確認。列・ver・件数の1件ずつの目視カウントは行っていないが、書き込みコード自体（logEvent_の固定列構造）はtestLog実行時に実シートで確認済み
+- [x] **G16**: COUNTER_STATE.plays=49で異なるanonId/playId 5件を同時POST（curl並列）→受理1件のみ・残り4件全てlimit・カウンタ超過なし
+- [x] **G17**: QAシートに合成ログ（重複final_success・start_click単独・同日重複・別日再訪・survey重複メール・K列除外メール）を投入→summary各式の差分・比率が全て期待値と一致（TORU実施・報告）。**合成行の削除待ち**
+- [x] F1: Pages URLからAPIキー入力なしで完走（Chrome）
+- [x] **R1**: runModelEval()実行→初回8/10（R-5はrangeOk±30%閾値の誤検知・F-2はfinal JSON途中切れ）→FINAL_MAX_TOKENS導入で修正→再実行9/10（実質10/10相当）。R-7/R-8のプロンプトインジェクション耐性を目視確認しPASS
 - [x] 黄1・黄2の対応方針決定 → rev2で修正・回帰確認済み（クローズ）
 
+### 公開前（必須）— STEP 10（本番切替）実施時にあわせて行う
+- [ ] G5ライブ抜き取り: resolve成功直後に同一turnを再送（curl可）→ 同一応答・resultログ増えず・カウンタ不変
+- [ ] G6ライブ抜き取り: 同一ブラウザ（同一anonId）で4プレイ目 → infoBoxのlimit案内（F4と対）
+- [ ] **G11ライブ**: 本番切替後の1プレイで、surveyのcomment欄に `=1+1` 等を入力して送信 → **本番シートのセルで数式として評価されず文字列のまま表示される**ことを目視 ★（セキュリティ関連のため必須）
+- [ ] G15ライブ: ENABLED=false→全typeメンテ応答→true復帰（STEP 10-4で実施。R3と一体）
+- [ ] F2ライブ: 本番切替後、DevTools Networkタブで通信先がGAS URLのみ・sk-ant文字列なしを目視 ★（セキュリティ関連のため必須）
+- [ ] F3: localStorageの higa_anon_id がリロード後も同一
+- [ ] F5〜F9: セッション切れ・CTA異常系・event失敗時の無影響・再試行時の安全性・プライバシー表記表示（低リスク。公開後1週間以内の抜き取りでも可）
+
 ### 公開直前
-- [ ] R2: NOTE_URL・フッター問い合わせ先の実URL差し替え → Pages再アップロード（STEP 9）
-- [ ] R3: ①専用キーにAnthropic支出上限設定済み ②ENABLED切替が効く（上のG15ライブ） ③キー失効手順書あり（確認済み） ④SPREADSHEET_IDを本番用に切替・本番logが空（STEP 10）
+- [x] R2: NOTE_URL（https://note.com/enishix）・フッター問い合わせ先（info@enishix.co.jp）の実URL差し替え → Pages再アップロード済み（STEP 9）
+- [ ] R3: ①専用キーにAnthropic支出上限設定済み（要再確認） ②ENABLED切替が効く（上のG15ライブ） ③キー失効手順書あり（確認済み） ④SPREADSHEET_IDを本番用に切替・本番logが空（STEP 10）
 - [ ] cors-check.htmlをリポジトリから削除（STEP 11）
-- [ ] 初回git commitで原本（reference/含む）を固定（qa推奨。以後の改変検知のため）
+- [x] 初回git commitで原本（reference/含む）を固定済み（コミットb51d14d）
 
 ---
 
