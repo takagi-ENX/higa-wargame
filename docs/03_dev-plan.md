@@ -153,11 +153,13 @@ GASはJavaScriptのため、GAS特有サービス（PropertiesService / CacheSer
    A3: 完走率                           B3: =IF(B1=0, 0, B2/B1)
    A4: リード数（yes＋有効メール）      B4: =IFERROR(ROWS(UNIQUE(FILTER(survey!E2:E, survey!D2:D="yes", survey!E2:E<>"", ISNA(MATCH(survey!E2:E, K2:K, 0))))), 0)
    A5: 別日再訪率（参考値）             B5: =IF(B6=0, 0, B7/B6)
-   A6: 全anon_id数                      B6: =IFERROR(ROWS(UNIQUE(H2:H)), 0)
-   A7: 再訪anon_id数（2日以上）         B7: =IFERROR(ROWS(UNIQUE(FILTER(H2:H, COUNTIF(H2:H, H2:H)>1))), 0)
-   H1: （作業列: anon_id×日付）        H2: =UNIQUE(FILTER({log!B2:B, TEXT(log!A2:A, "yyyy-mm-dd")}, log!D2:D="accepted_start"))
+   A6: 全anon_id数                      B6: =IFERROR(ROWS(UNIQUE(FILTER(H2:H, H2:H<>""))),0)
+   A7: 再訪anon_id数（2日以上）         B7: =IFERROR(ROWS(UNIQUE(FILTER(H2:H, H2:H<>"", COUNTIF(H2:H,H2:H)>1))),0)
+   H1: （作業列: anon_id×日付）        H2: =IFERROR(UNIQUE(FILTER({log!B2:B, TEXT(log!A2:A, "yyyy-mm-dd")}, log!D2:D="accepted_start")), "")
    K1: 除外メール/ID（テスト用を列挙）  K2以降: テストで使った自分のメールアドレス等を手で列挙
    ```
+
+   **注意（本番公開時の実地検証で判明した不具合と対策）**: `log`シートにaccepted_startが1件もない状態（新規作成直後の空シート）では、H2のFILTERが`#N/A`を返す。この`#N/A`単体と、下に続く大量の空白セルを`UNIQUE(H2:H)`にそのまま渡すと、Googleスプレッドシートは「エラー1件＋空白1件」を2種類の値として数えてしまい、B6が実データゼロでも`2`になる（IFERRORは式全体がエラーにならないと発動しないため防げない）。上記の式はH2をIFERRORで空文字に正規化し、B6/B7に`H2:H<>""`のフィルタを加えることで回避している。データが入っている通常時の計算結果は変わらない。
 
 3. URLの `/d/` と `/edit` の間の文字列（**スプレッドシートID**）を控える
 
